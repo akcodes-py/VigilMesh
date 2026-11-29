@@ -1,63 +1,284 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VigilMesh — Zero-Trust Agent Security Gateway</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>VigilMesh — Agent Security Console</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f3f4f6;
+      color: #1f2937;
+    }
+    header {
+      background: #1e293b;
+      color: #ffffff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #9ca3af;
+      display: inline-block;
+    }
+    .dot.ok { background: #22c55e; }
+    .dot.err { background: #ef4444; }
+    .pill {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .toolbar input {
+      padding: 7px 10px;
+      border: 1px solid #475569;
+      border-radius: 5px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+      width: 280px;
+    }
+    .btn {
+      padding: 7px 13px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-approve { background: #16a34a; color: #fff; }
+    .btn-approve:hover { background: #15803d; }
+    .btn-reject { background: #dc2626; color: #fff; }
+    .btn-reject:hover { background: #b91c1c; }
+    .btn-light { background: #fff; color: #374151; border-color: #d1d5db; }
+    .btn-light:hover { background: #f9fafb; }
+
+    .container {
+      max-width: 1240px;
+      margin: 20px auto;
+      padding: 0 20px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-box {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .stat-label { font-size: 12px; color: #6b7280; }
+    .stat-val { font-size: 22px; font-weight: 700; margin-top: 2px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      height: 68vh;
+    }
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f9fafb;
+      border-radius: 6px 6px 0 0;
+    }
+    .panel-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .panel-body {
+      padding: 14px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .empty {
+      color: #6b7280;
+      font-size: 13px;
+      text-align: center;
+      padding: 32px 16px;
+      border: 1px dashed #d1d5db;
+      border-radius: 6px;
+      background: #f9fafb;
+    }
+    .event-card {
+      border: 1px solid #e5e7eb;
+      border-left-width: 4px;
+      border-radius: 5px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: #fff;
+      font-size: 13px;
+    }
+    .event-card.ALLOW { border-left-color: #16a34a; }
+    .event-card.REDACT { border-left-color: #ca8a04; }
+    .event-card.REQUIRE_APPROVAL { border-left-color: #d97706; }
+    .event-card.BLOCK_AND_KILL { border-left-color: #dc2626; }
+    .event-card.APPROVAL_DECIDED { border-left-color: #2563eb; }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+    .badge.ALLOW { background: #dcfce7; color: #166534; }
+    .badge.REDACT { background: #fef9c3; color: #854d0e; }
+    .badge.REQUIRE_APPROVAL { background: #fef3c7; color: #92400e; }
+    .badge.BLOCK_AND_KILL { background: #fee2e2; color: #991b1b; }
+    .badge.APPROVAL_DECIDED { background: #dbeafe; color: #1e40af; }
+
+    .row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+    .muted { color: #6b7280; }
+
+    .approval-card {
+      border: 1px solid #f59e0b;
+      border-radius: 6px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #fffbeb;
+    }
+    .approval-card pre {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      padding: 10px;
+      font-size: 12px;
+      overflow-x: auto;
+      margin: 6px 0 10px 0;
+    }
+    .actions { display: flex; gap: 8px; }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <header class="border-b border-slate-800 bg-slate-900/80 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <div class="h-3 w-3 rounded-full bg-emerald-400" id="ws-dot"></div>
-      <h1 class="text-xl font-bold tracking-tight text-white">VigilMesh Gateway</h1>
-      <span id="ws-status" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">Connecting...</span>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot" id="ws-dot"></span>
+      <h1>VigilMesh Security Console</h1>
+      <span id="ws-status" class="pill">Connecting...</span>
     </div>
-    <div class="flex items-center gap-2">
-      <input
-        id="workspace-input"
-        type="text"
-        placeholder="Workspace UUID..."
-        class="bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-sm text-slate-200 w-72 focus:outline-none focus:border-cyan-500"
-      />
-      <button
-        onclick="verifyAuditChain()"
-        class="bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-medium px-3 py-1.5 rounded transition"
-      >
-        Verify Audit Chain
-      </button>
-      <span id="audit-status" class="text-xs font-mono px-2 py-1 rounded bg-slate-800 text-slate-300">Not checked</span>
+    <div class="toolbar">
+      <input id="workspace-input" type="text" placeholder="Paste Workspace UUID (auto-fills on event)" />
+      <button class="btn btn-primary" onclick="verifyAuditChain()">Verify Audit Chain</button>
+      <span id="audit-status" class="pill">Not verified</span>
     </div>
   </header>
 
-  <main class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-7xl mx-auto">
-    <!-- Left Panel: Live Verdict Feed -->
-    <section class="bg-slate-900 border border-slate-800 rounded-lg p-4 flex flex-col h-[78vh]">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Live Verdict Feed</h2>
-        <button onclick="document.getElementById('verdict-feed').innerHTML=''" class="text-xs text-slate-500 hover:text-slate-300">Clear</button>
+  <div class="container">
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Total Events</div>
+        <div class="stat-val" id="cnt-total">0</div>
       </div>
-      <div id="verdict-feed" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
-    </section>
+      <div class="stat-box">
+        <div class="stat-label">Allowed / Redacted</div>
+        <div class="stat-val" style="color:#16a34a" id="cnt-allow">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Blocked &amp; Killed</div>
+        <div class="stat-val" style="color:#dc2626" id="cnt-block">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Pending Approvals</div>
+        <div class="stat-val" style="color:#d97706" id="cnt-pending">0</div>
+      </div>
+    </div>
 
-    <!-- Right Panel: Pending HITL Approval Cards -->
-    <section class="bg-slate-900 border border-slate-800 rounded-lg p-4 flex flex-col h-[78vh]">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Pending HITL Approvals (Raw Payload)</h2>
-        <span class="text-xs text-amber-400">ASI09 Defense</span>
-      </div>
-      <div id="approval-cards" class="space-y-4 overflow-y-auto flex-1 pr-1"></div>
-    </section>
-  </main>
+    <div class="grid">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Live Verdict Feed</h2>
+          <button class="btn btn-light" onclick="clearFeed()">Clear</button>
+        </div>
+        <div class="panel-body" id="verdict-feed">
+          <div class="empty" id="feed-empty">
+            Waiting for live agent events...<br />
+            Run <code class="mono">python scripts/run_flagship_demo.py</code> to see traffic here.
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Human-in-the-Loop Approvals</h2>
+          <span class="muted" style="font-size:12px;">ASI09 Raw Payload View</span>
+        </div>
+        <div class="panel-body" id="approval-cards">
+          <div class="empty" id="approval-empty">
+            No pending approvals right now.
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <script>
-    const badgeStyles = {
-      ALLOW: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40",
-      REDACT: "bg-yellow-500/20 text-yellow-300 border border-yellow-500/40",
-      REQUIRE_APPROVAL: "bg-amber-500/20 text-amber-300 border border-amber-500/40",
-      BLOCK_AND_KILL: "bg-rose-500/20 text-rose-300 border border-rose-500/40",
-      APPROVAL_DECIDED: "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
-    };
+    let counts = { total: 0, allow: 0, block: 0, pending: 0 };
+
+    function updateCounters() {
+      document.getElementById("cnt-total").textContent = counts.total;
+      document.getElementById("cnt-allow").textContent = counts.allow;
+      document.getElementById("cnt-block").textContent = counts.block;
+      document.getElementById("cnt-pending").textContent = counts.pending;
+    }
+
+    function clearFeed() {
+      document.getElementById("verdict-feed").innerHTML =
+        '<div class="empty" id="feed-empty">Feed cleared. Waiting for new events...</div>';
+    }
 
     function connectWS() {
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -66,11 +287,11 @@
       const status = document.getElementById("ws-status");
 
       ws.onopen = () => {
-        dot.className = "h-3 w-3 rounded-full bg-emerald-400";
+        dot.className = "dot ok";
         status.textContent = "WS Connected";
       };
       ws.onclose = () => {
-        dot.className = "h-3 w-3 rounded-full bg-rose-500";
+        dot.className = "dot err";
         status.textContent = "WS Disconnected";
         setTimeout(connectWS, 2000);
       };
@@ -79,6 +300,12 @@
         if (ev.workspace_id && !document.getElementById("workspace-input").value) {
           document.getElementById("workspace-input").value = ev.workspace_id;
         }
+        counts.total += 1;
+        if (ev.verdict === "ALLOW" || ev.verdict === "REDACT") counts.allow += 1;
+        if (ev.verdict === "BLOCK_AND_KILL") counts.block += 1;
+        if (ev.verdict === "REQUIRE_APPROVAL") counts.pending += 1;
+        updateCounters();
+
         renderFeedEvent(ev);
         if (ev.verdict === "REQUIRE_APPROVAL" && ev.approval_id) {
           renderApprovalCard(ev);
@@ -87,39 +314,47 @@
     }
 
     function renderFeedEvent(ev) {
+      const empty = document.getElementById("feed-empty");
+      if (empty) empty.remove();
+
       const feed = document.getElementById("verdict-feed");
+      const v = ev.verdict || ev.event_type || "ALLOW";
       const card = document.createElement("div");
-      const badge = badgeStyles[ev.verdict] || badgeStyles[ev.event_type] || "bg-slate-800 text-slate-300";
-      card.className = "bg-slate-950 border border-slate-800 rounded p-3 text-xs space-y-1";
+      card.className = `event-card ${v}`;
       card.innerHTML = `
-        <div class="flex items-center justify-between">
-          <span class="px-2 py-0.5 rounded font-semibold ${badge}">${ev.verdict || ev.event_type}</span>
-          <span class="text-slate-500 font-mono">${ev.latency_ms ?? "-"} ms</span>
+        <div class="row-top">
+          <span class="badge ${v}">${v}</span>
+          <span class="mono muted">${ev.latency_ms ?? "-"} ms</span>
         </div>
-        <div class="text-slate-200 font-mono">${ev.agent_id || "-"} → ${ev.tool_name || "-"}</div>
-        <div class="text-slate-400 font-mono">rule: ${ev.rule_matched || "-"} ${ev.tainted ? '<span class="text-rose-400 ml-2">[TAINTED]</span>' : ""}</div>
+        <div class="mono"><strong>${ev.agent_id || "-"}</strong> &rarr; ${ev.tool_name || "-"}</div>
+        <div class="mono muted" style="margin-top:3px;">
+          rule: ${ev.rule_matched || "-"} ${ev.tainted ? '<strong style="color:#dc2626;">[TAINTED]</strong>' : ""}
+        </div>
       `;
       feed.prepend(card);
     }
 
     function renderApprovalCard(ev) {
+      const empty = document.getElementById("approval-empty");
+      if (empty) empty.remove();
+
       const container = document.getElementById("approval-cards");
       const card = document.createElement("div");
       card.id = `approval-${ev.approval_id}`;
-      card.className = "bg-slate-950 border border-amber-500/40 rounded-lg p-4 space-y-3";
+      card.className = "approval-card";
       card.innerHTML = `
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-mono text-amber-300">Approval ${ev.approval_id}</span>
-          <span class="text-xs text-slate-400">${ev.agent_id} • ${ev.tool_name}</span>
+        <div class="row-top">
+          <strong class="mono">${ev.agent_id} &bull; ${ev.tool_name}</strong>
+          <span class="mono muted">${ev.approval_id.slice(0, 8)}...</span>
         </div>
-        <div class="text-[11px] font-mono text-slate-400 break-all">sha256: ${ev.payload_sha256 || "-"}</div>
-        <div>
-          <div class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold mb-1">Raw Payload — No Agent Summary</div>
-          <pre class="bg-slate-900 border border-slate-800 rounded p-2.5 text-xs font-mono text-slate-200 overflow-x-auto">${JSON.stringify(ev.raw_payload, null, 2)}</pre>
+        <div class="mono muted" style="word-break:break-all;margin-bottom:6px;">
+          payload_sha256: ${ev.payload_sha256 || "-"}
         </div>
-        <div class="flex gap-2">
-          <button onclick="decideApproval('${ev.approval_id}', 'APPROVE')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded">Approve</button>
-          <button onclick="decideApproval('${ev.approval_id}', 'REJECT')" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-1.5 rounded">Reject</button>
+        <div style="font-size:12px;font-weight:600;color:#92400e;">Raw Payload — No Agent Summary</div>
+        <pre>${JSON.stringify(ev.raw_payload, null, 2)}</pre>
+        <div class="actions">
+          <button class="btn btn-approve" onclick="decideApproval('${ev.approval_id}', 'APPROVE')">Approve</button>
+          <button class="btn btn-reject" onclick="decideApproval('${ev.approval_id}', 'REJECT')">Reject</button>
         </div>
       `;
       container.prepend(card);
@@ -134,7 +369,11 @@
       const el = document.getElementById(`approval-${id}`);
       if (el && res.ok) {
         const data = await res.json();
-        el.innerHTML = `<div class="text-xs font-mono text-slate-300">Approval ${id}: <span class="font-bold text-cyan-300">${data.status}</span></div>`;
+        counts.pending = Math.max(0, counts.pending - 1);
+        updateCounters();
+        el.style.background = "#f9fafb";
+        el.style.borderColor = "#d1d5db";
+        el.innerHTML = `<div class="mono">Approval ${id}: <strong>${data.status}</strong></div>`;
       }
     }
 
@@ -148,10 +387,12 @@
       const res = await fetch(`/v1/audit/verify?workspace_id=${encodeURIComponent(wsId)}`);
       const data = await res.json();
       if (data.valid) {
-        badge.className = "text-xs font-mono px-2 py-1 rounded bg-emerald-500/20 text-emerald-300";
+        badge.style.background = "#16a34a";
+        badge.style.color = "#fff";
         badge.textContent = `VALID (${data.rows_checked} rows)`;
       } else {
-        badge.className = "text-xs font-mono px-2 py-1 rounded bg-rose-500/20 text-rose-300";
+        badge.style.background = "#dc2626";
+        badge.style.color = "#fff";
         badge.textContent = `TAMPER DETECTED (#${data.first_broken_id})`;
       }
     }
