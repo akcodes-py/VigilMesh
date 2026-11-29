@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+sqlalchemy[asyncio]
+asyncpg
+alembic
+redis
+httpx
+pynacl
+jcs
+pytest
+pytest-asyncio
+cryptography

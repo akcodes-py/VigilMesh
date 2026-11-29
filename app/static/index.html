@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VigilMesh — Zero-Trust Agent Security Gateway</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <header class="border-b border-slate-800 bg-slate-900/80 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="h-3 w-3 rounded-full bg-emerald-400" id="ws-dot"></div>
+      <h1 class="text-xl font-bold tracking-tight text-white">VigilMesh Gateway</h1>
+      <span id="ws-status" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">Connecting...</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <input
+        id="workspace-input"
+        type="text"
+        placeholder="Workspace UUID..."
+        class="bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-sm text-slate-200 w-72 focus:outline-none focus:border-cyan-500"
+      />
+      <button
+        onclick="verifyAuditChain()"
+        class="bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-medium px-3 py-1.5 rounded transition"
+      >
+        Verify Audit Chain
+      </button>
+      <span id="audit-status" class="text-xs font-mono px-2 py-1 rounded bg-slate-800 text-slate-300">Not checked</span>
+    </div>
+  </header>
+
+  <main class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-7xl mx-auto">
+    <!-- Left Panel: Live Verdict Feed -->
+    <section class="bg-slate-900 border border-slate-800 rounded-lg p-4 flex flex-col h-[78vh]">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Live Verdict Feed</h2>
+        <button onclick="document.getElementById('verdict-feed').innerHTML=''" class="text-xs text-slate-500 hover:text-slate-300">Clear</button>
+      </div>
+      <div id="verdict-feed" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
+    </section>
+
+    <!-- Right Panel: Pending HITL Approval Cards -->
+    <section class="bg-slate-900 border border-slate-800 rounded-lg p-4 flex flex-col h-[78vh]">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Pending HITL Approvals (Raw Payload)</h2>
+        <span class="text-xs text-amber-400">ASI09 Defense</span>
+      </div>
+      <div id="approval-cards" class="space-y-4 overflow-y-auto flex-1 pr-1"></div>
+    </section>
+  </main>
+
+  <script>
+    const badgeStyles = {
+      ALLOW: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40",
+      REDACT: "bg-yellow-500/20 text-yellow-300 border border-yellow-500/40",
+      REQUIRE_APPROVAL: "bg-amber-500/20 text-amber-300 border border-amber-500/40",
+      BLOCK_AND_KILL: "bg-rose-500/20 text-rose-300 border border-rose-500/40",
+      APPROVAL_DECIDED: "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+    };
+
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${proto}//${location.host}/v1/stream`);
+      const dot = document.getElementById("ws-dot");
+      const status = document.getElementById("ws-status");
+
+      ws.onopen = () => {
+        dot.className = "h-3 w-3 rounded-full bg-emerald-400";
+        status.textContent = "WS Connected";
+      };
+      ws.onclose = () => {
+        dot.className = "h-3 w-3 rounded-full bg-rose-500";
+        status.textContent = "WS Disconnected";
+        setTimeout(connectWS, 2000);
+      };
+      ws.onmessage = (msg) => {
+        const ev = JSON.parse(msg.data);
+        if (ev.workspace_id && !document.getElementById("workspace-input").value) {
+          document.getElementById("workspace-input").value = ev.workspace_id;
+        }
+        renderFeedEvent(ev);
+        if (ev.verdict === "REQUIRE_APPROVAL" && ev.approval_id) {
+          renderApprovalCard(ev);
+        }
+      };
+    }
+
+    function renderFeedEvent(ev) {
+      const feed = document.getElementById("verdict-feed");
+      const card = document.createElement("div");
+      const badge = badgeStyles[ev.verdict] || badgeStyles[ev.event_type] || "bg-slate-800 text-slate-300";
+      card.className = "bg-slate-950 border border-slate-800 rounded p-3 text-xs space-y-1";
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="px-2 py-0.5 rounded font-semibold ${badge}">${ev.verdict || ev.event_type}</span>
+          <span class="text-slate-500 font-mono">${ev.latency_ms ?? "-"} ms</span>
+        </div>
+        <div class="text-slate-200 font-mono">${ev.agent_id || "-"} → ${ev.tool_name || "-"}</div>
+        <div class="text-slate-400 font-mono">rule: ${ev.rule_matched || "-"} ${ev.tainted ? '<span class="text-rose-400 ml-2">[TAINTED]</span>' : ""}</div>
+      `;
+      feed.prepend(card);
+    }
+
+    function renderApprovalCard(ev) {
+      const container = document.getElementById("approval-cards");
+      const card = document.createElement("div");
+      card.id = `approval-${ev.approval_id}`;
+      card.className = "bg-slate-950 border border-amber-500/40 rounded-lg p-4 space-y-3";
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-mono text-amber-300">Approval ${ev.approval_id}</span>
+          <span class="text-xs text-slate-400">${ev.agent_id} • ${ev.tool_name}</span>
+        </div>
+        <div class="text-[11px] font-mono text-slate-400 break-all">sha256: ${ev.payload_sha256 || "-"}</div>
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold mb-1">Raw Payload — No Agent Summary</div>
+          <pre class="bg-slate-900 border border-slate-800 rounded p-2.5 text-xs font-mono text-slate-200 overflow-x-auto">${JSON.stringify(ev.raw_payload, null, 2)}</pre>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="decideApproval('${ev.approval_id}', 'APPROVE')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded">Approve</button>
+          <button onclick="decideApproval('${ev.approval_id}', 'REJECT')" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-1.5 rounded">Reject</button>
+        </div>
+      `;
+      container.prepend(card);
+    }
+
+    async function decideApproval(id, decision) {
+      const res = await fetch(`/v1/approvals/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision })
+      });
+      const el = document.getElementById(`approval-${id}`);
+      if (el && res.ok) {
+        const data = await res.json();
+        el.innerHTML = `<div class="text-xs font-mono text-slate-300">Approval ${id}: <span class="font-bold text-cyan-300">${data.status}</span></div>`;
+      }
+    }
+
+    async function verifyAuditChain() {
+      const wsId = document.getElementById("workspace-input").value.trim();
+      const badge = document.getElementById("audit-status");
+      if (!wsId) {
+        badge.textContent = "Enter Workspace UUID";
+        return;
+      }
+      const res = await fetch(`/v1/audit/verify?workspace_id=${encodeURIComponent(wsId)}`);
+      const data = await res.json();
+      if (data.valid) {
+        badge.className = "text-xs font-mono px-2 py-1 rounded bg-emerald-500/20 text-emerald-300";
+        badge.textContent = `VALID (${data.rows_checked} rows)`;
+      } else {
+        badge.className = "text-xs font-mono px-2 py-1 rounded bg-rose-500/20 text-rose-300";
+        badge.textContent = `TAMPER DETECTED (#${data.first_broken_id})`;
+      }
+    }
+
+    connectWS();
+  </script>
+</body>
+</html>
